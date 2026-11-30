@@ -38,10 +38,24 @@ const LOG_MAX = 60;
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const NOT_LISTED = 'This Spotify account is not on the user list of RoomDJ\'s Spotify app. Add it in the Spotify developer dashboard (User Management), or pick Song previews.';
 
+// Spotify refused ONE track, again from a brand-new speaker (Dalton, 2026-11-30: a teacher had Kanye
+// West on "Don't play this artist" in their Spotify account; Spotify answers 403 "Restriction violated"
+// for that artist's tracks, and the room sat on the song: Start music hit the same 403 every time).
+// That song is skipped like one Spotify does not have; host.js adds " Skipping it."
+const REFUSED_SONG = 'Spotify would not play this song. Maybe the artist is on "Don\'t play this artist" in this Spotify account.';
+const refusedMessage = (s) => `Spotify would not play "${s.title}" by ${s.artist}. Maybe the artist is on "Don't play this artist" in this Spotify account.`;
+
 /** play() rejects with this when Spotify cannot play yet; host.js shows the message. */
 function notReady(message) {
   const e = new Error(message);
   e.name = 'PlayerNotReady';
+  return e;
+}
+
+/** putPlay throws this when a fresh speaker still refuses the track itself (REFUSED_SONG). */
+function songRefused() {
+  const e = new Error(REFUSED_SONG);
+  e.name = 'SongRefused';
   return e;
 }
 
@@ -88,6 +102,10 @@ export function createSpotifyPlayer({ auth, notify = () => {} } = {}) {
   let lostTimer = null; // checking whether a null state means another device took over
   let resumeMs = 0; // where to pick the song up after another device took it
   let filler = null; // background music: { uri (context), live (it is what the speaker holds), at: { uri, pos } }
+  // Songs in a row Spotify refused (REFUSED_SONG). One is skipped; a second in a row looks like this
+  // computer's Spotify, not the songs, so the host waits for Start music (TRY_AGAIN) instead of
+  // skipping through the whole queue. Back to 0 when a song starts, and after that TRY_AGAIN.
+  let refusedRow = 0;
 
   // Diagnostics: the last SDK states and what we made of them ("Spotify details" on the host page).
   // Song names and positions only: never a token.
@@ -189,7 +207,8 @@ export function createSpotifyPlayer({ auth, notify = () => {} } = {}) {
   /**
    * PUT /me/player/play on our speaker. A brand-new speaker the Web API does not know yet (404) is
    * asked again; then, and for a 403 that is not about Premium, ONE new speaker. → the Response (ok),
-   * or throws: notReady(NEED_PREMIUM) / notReady(TRY_AGAIN) / Error for anything else.
+   * or throws: notReady(NEED_PREMIUM) / notReady(TRY_AGAIN) / songRefused() (a single track the fresh
+   * speaker answered 403 too: Spotify will not play that track for this account) / Error for anything else.
    */
   async function putPlay(id, body) {
     const path = (d) => `/me/player/play?device_id=${encodeURIComponent(d)}`;
@@ -207,6 +226,11 @@ export function createSpotifyPlayer({ auth, notify = () => {} } = {}) {
       const fresh = await rebuild();
       r = await api(path(fresh), { method: 'PUT', body });
       if (r.status === 404) { await wait(1000); r = await api(path(fresh), { method: 'PUT', body }); }
+      if (r.status === 403 && body?.uris?.length === 1) {
+        const why = (await r.clone().json().catch(() => ({})))?.error?.message;
+        note({ msg: `play answered 403 again on the new speaker${why ? ` (${String(why).slice(0, 60)})` : ''}: Spotify refuses this track` });
+        throw songRefused();
+      }
       if (r.status === 404 || r.status === 403) throw notReady(TRY_AGAIN);
     }
     return r;
@@ -433,12 +457,23 @@ export function createSpotifyPlayer({ auth, notify = () => {} } = {}) {
       try {
         await start(id, match.uri, resumeMs);
       } catch (err) {
+        if (err?.name === 'SongRefused') {
+          if (++refusedRow >= 2) {
+            refusedRow = 0;
+            note({ msg: 'a second song in a row refused: waiting for Start music' });
+            throw notReady(TRY_AGAIN);
+          }
+          note({ msg: 'skipping: Spotify refuses this track' });
+          if (mine === seq) failed(refusedMessage(song));
+          return;
+        }
         if (err?.name === 'PlayerNotReady') throw err;
         note({ msg: `play refused: ${String(err?.message).slice(0, 80)}` });
         if (mine === seq) failed(err.message);
         return;
       }
       if (mine !== seq) return;
+      refusedRow = 0;
       startedUri = match.uri;
       watch = createEndWatch({ song, startedUri, ignoreContext: filler?.uri ?? null });
       last = null;

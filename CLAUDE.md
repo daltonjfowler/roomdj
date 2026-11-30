@@ -744,6 +744,12 @@ Claude account).
    speaker Spotify forgot (404 after the retries): putPlay drops the speaker, makes a new one, moves
    playback to it (PUT /me/player) and tries ONCE more; still refused → notReady(TRY_AGAIN) (Start music
    tries again from scratch). connect() always disconnects the old speaker first. test: npm run test:spotify ("a passing 403").
+   EXCEPT a single track the new speaker ALSO answers 403 (Dalton, 2026-11-30: Kanye West on "Don't play this
+   artist" in a teacher's Spotify; the room sat on the song, Start music hit the same 403 forever): songRefused()
+   → play() skips it (failed(refusedMessage): "Maybe the artist is on Don't play this artist"; the room moves on
+   with 'failed'). A SECOND refused song with no song started in between → notReady(TRY_AGAIN) instead, so a
+   broken connection never skips the whole queue (refusedRow; 0 again after a song starts and after that
+   TRY_AGAIN). Background music (context plays) keeps TRY_AGAIN. test: npm run test:spotify ("refused track").
    (d) 🔥 Popular on RoomDJ (Dalton, 2026-10-29: "most popular requests amongst ALL teachers", "when you
    click search it shows", "base on student favorites", NOT the teachers' ⭐ lists; src/popular.js): at
    close a room adds its STUDENTS' requests that played to the end (never teacher picks) to the

@@ -14,6 +14,8 @@
 //      (same name), buffering (paused at 0 at the start, our uri in previous_tracks from an earlier
 //      play), a one-off state of another song; then a real end that does move on. The Spotify
 //      details link + dialog show what the player saw.
+//   7. A track Spotify always refuses (an artist on "Don't play this artist"): skipped, the room
+//      moves on; a second refused song in a row waits for Start music.
 // Reads TEACHER_KEY from .dev.vars and never prints it. Searches hit the real iTunes API.
 
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -423,6 +425,43 @@ try {
     await emit(stC({ paused: true, position: 0 }, { current_track: { uri: relinked, name: songC.title }, previous_tracks: [{ uri: relinked }] }));
     const done = await until(() => { const s = host.msgs.findLast((m) => m.t === 'state')?.state; return s && !s.nowPlaying; }, { timeout: 10_000 });
     check('a real end after the relink moves the room on', Boolean(done));
+
+    // ---- 7. A track Spotify always refuses (Dalton, 2026-11-30: Kanye West on "Don't play this
+    // artist" in the teacher's Spotify): the old and the new speaker both answer 403. That song is
+    // skipped and the room moves on; a second refused song in a row waits for Start music instead.
+    const hostSuggest = async (q) => {
+      const s = await find(q);
+      const before = host.msgs.filter((m) => m.t === 'suggested').length;
+      host.send(JSON.stringify({ t: 'suggest', song: s.id }));
+      await until(() => host.msgs.filter((m) => m.t === 'suggested').length > before, { timeout: 20_000 });
+      return s;
+    };
+    const lastEnded = () => host.msgs.findLast((m) => m.t === 'state')?.state;
+    const playsBefore = plays.length;
+    const transfersBefore = transfers.length;
+    refuse.left = 2; refuse.seen = 0;
+    const songD = await hostSuggest('Roar Katy Perry');
+    const skippedD = await until(async () => /Don't play this artist/.test(await toasts(p)) && /Skipping it/.test(await toasts(p)), { timeout: 20_000 });
+    check('refused track: a skip notice naming "Don\'t play this artist"', Boolean(skippedD), await toasts(p));
+    check('refused track: tried once more from a new speaker, then skipped', refuse.seen === 2 && transfers.length === transfersBefore + 1 && plays.length === playsBefore,
+      JSON.stringify({ refuse, transfers: transfers.length - transfersBefore, plays: plays.length - playsBefore }));
+    const movedOnD = await until(() => { const s = lastEnded(); return s && s.nowPlaying?.song?.id !== songD.id; }, { timeout: 10_000 });
+    check('refused track: the room moves on (no stuck song)', Boolean(movedOnD), JSON.stringify(lastEnded()?.nowPlaying?.song));
+    check('refused track: Start music is not needed', !(await p.page.locator('#startBtn').isVisible()));
+
+    // A second refused song with no song started in between: it waits for Start music (two in a row
+    // looks like this computer's Spotify, not the songs), so a broken connection never skips the
+    // whole queue. Start music then plays it once Spotify answers again.
+    refuse.left = 2; refuse.seen = 0;
+    const songE = await hostSuggest('Uptown Funk Bruno Mars');
+    const waitE = await until(async () => nowId() === songE.id && refuse.seen === 2 && /stopped answering/.test(await toasts(p)), { timeout: 20_000 });
+    check('two refused in a row: the second waits with "Click Start music"', Boolean(waitE), JSON.stringify({ now: nowId(), refuse, t: await toasts(p) }));
+    check('two refused in a row: Start music shows, the song stays', await p.page.locator('#startBtn').isVisible() && nowId() === songE.id);
+    await p.page.click('#startBtn');
+    const playE = await until(() => plays.length === playsBefore + 1, { timeout: 10_000 });
+    check('Start music: the waiting song plays once Spotify answers', Boolean(playE) && nowId() === songE.id, JSON.stringify(plays.slice(playsBefore)));
+    host.send(JSON.stringify({ t: 'skip' }));
+    await until(() => !nowId(), { timeout: 10_000 });
 
     check('no CSP errors (room)', p.csp.length === 0, p.csp.join(' | '));
     check('no page errors (room)', p.errors.length === 0, p.errors.join(' | '));
