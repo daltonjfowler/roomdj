@@ -203,6 +203,7 @@ export const SEED_PROFILES = Object.freeze([
 //   header profile is ignored) or, only while a TEACHER_KEY secret is set, the old key + profile
 //   headers (local tests). GET /api/config says `teacherKey: true` then.
 export const SPOTIFY_CLIENT_ID_PATTERN = /^[0-9a-f]{32}$/i;
+// A session in use is renewed once a day (src/auth.js renewSession, invariant 50): 30 days unused ends it.
 export const SESSION_TTL_S = 30 * 24 * 3600;
 export const OWN_PROFILE_PREFIX = 'u-';
 export const SESSION_PATTERN = /^[A-Za-z0-9_-]{43}$/;

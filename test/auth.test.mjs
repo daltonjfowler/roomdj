@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { handleAuth, teacherSession } from '../src/auth.js';
+import { RENEW_AFTER_MS, handleAuth, teacherSession } from '../src/auth.js';
 import { handleProfiles, requestProfile, signedIn } from '../src/profiles.js';
 import { appOf, cleanClientId, startName } from '../shared/accounts.js';
-import { OWN_PROFILE_PREFIX, SESSION_PATTERN } from '../shared/protocol.js';
+import { OWN_PROFILE_PREFIX, SESSION_PATTERN, SESSION_TTL_S } from '../shared/protocol.js';
 
 const SHARED = 'cb5810b6e2e64ca38407949a4615f160';
 const OWN = '0123456789abcdef0123456789abcdef';
@@ -19,7 +19,8 @@ function fakeKv() {
       const v = map.get(k);
       return v === undefined ? null : type === 'json' ? JSON.parse(v) : v;
     },
-    async put(k, v) { map.set(k, v); },
+    puts: [],
+    async put(k, v, opts) { this.puts.push({ k, ttl: opts?.expirationTtl }); map.set(k, v); },
     async delete(k) { map.delete(k); },
   };
 }
@@ -260,4 +261,38 @@ test('Sign out my other devices: older sign-ins of this teacher stop, this compu
   assert.equal((await me(a.data.session)).status, 401, 'the old session of this computer is gone');
   assert.equal((await me('o'.repeat(43))).status, 401, 'a session with no time is out too');
   assert.equal((await me(other.data.session)).status, 200, 'another teacher is not touched');
+});
+
+test('a sign-in in use stays: renewed once a day with a fresh 30 days, `at` kept', async () => {
+  const e = env();
+  who = { id: 'renew', display_name: 'Mx Day' };
+  const { data } = await signIn(e, OWN);
+  const key = `sess:v1:${createHash('sha256').update(data.session).digest('hex')}`;
+  const at = JSON.parse(e.CLASS_KV.map.get(key)).at;
+  const ask = () => teacherSession(new Request(`${ORIGIN}/x`, { headers: { authorization: `Bearer ${data.session}` } }), e);
+  const writes = () => e.CLASS_KV.puts.filter((p) => p.k === key);
+
+  const before = writes().length;
+  assert.ok((await ask()).profile, 'signed in');
+  assert.equal(writes().length, before + 1, 'first call: renewed');
+  assert.equal(writes().at(-1).ttl, SESSION_TTL_S, 'a fresh 30 days');
+  const s1 = JSON.parse(e.CLASS_KV.map.get(key));
+  assert.equal(s1.at, at, '`at` never changes (Sign out my other devices)');
+  assert.equal(typeof s1.seen, 'number');
+
+  await ask();
+  await ask();
+  assert.equal(writes().length, before + 1, 'same day: no more writes');
+
+  e.CLASS_KV.map.set(key, JSON.stringify({ ...s1, seen: Date.now() - RENEW_AFTER_MS - 1000 }));
+  await ask();
+  assert.equal(writes().length, before + 2, 'a day later: renewed again');
+  assert.ok(JSON.parse(e.CLASS_KV.map.get(key)).seen > Date.now() - 5000);
+
+  // KV refuses the write (one write a second per key): the call still works
+  e.CLASS_KV.map.set(key, JSON.stringify({ ...s1, seen: 0 }));
+  const put = e.CLASS_KV.put;
+  e.CLASS_KV.put = async () => { throw new Error('KV PUT failed: 429'); };
+  assert.ok((await ask()).profile, 'a failed renewal never signs a teacher out');
+  e.CLASS_KV.put = put;
 });

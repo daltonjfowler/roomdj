@@ -65,7 +65,24 @@ export function createSpotifyAuth(clientId) {
     return { ok: r.ok, status: r.status, data };
   }
 
-  async function refresh() {
+  // The login saved on this computer, if it is for this Client ID (another tab may have written it).
+  function kept() {
+    const t = local.get(TOKENS);
+    return t?.clientId === clientId && t.access ? t : null;
+  }
+
+  // Two RoomDJ tabs share one Spotify login (the host page twice, or host + board). Spotify can hand
+  // out a NEW refresh token and refuse the old one, so a tab that refreshes with the token it loaded
+  // earlier got invalid_grant and deleted the login for every tab (teachers signed out of Spotify).
+  // Now one tab refreshes at a time (Web Locks), each first takes a newer login another tab saved,
+  // and a refused refresh only forgets the login that was refused.
+  async function refreshOnce() {
+    const newer = kept();
+    if (newer && newer.access !== tokens?.access && !needsRefresh(newer)) {
+      tokens = newer;
+      return newer.access;
+    }
+    if (newer?.refresh) tokens = newer;
     const old = tokens;
     if (!old?.refresh) return null;
     try {
@@ -75,12 +92,26 @@ export function createSpotifyAuth(clientId) {
         save(next);
         return next.access;
       }
-      // invalid_grant: the login was taken back (or the refresh token is used up). Log out.
-      if (r.status === 400 || r.status === 401) save(null);
+      // invalid_grant: the login was taken back (or the refresh token is used up). Log out, unless
+      // another tab saved a different login meanwhile.
+      if (r.status === 400 || r.status === 401) {
+        const now = kept();
+        if (now && now.refresh !== old.refresh) tokens = now;
+        else save(null);
+      }
     } catch {
       // Offline for a moment: keep the login and try again next time.
     }
     return tokens && tokens.expiresAt > Date.now() ? tokens.access : null;
+  }
+
+  async function refresh() {
+    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+      try {
+        return await navigator.locks.request('cq.spotify.refresh', refreshOnce);
+      } catch { /* no lock here: refresh without one */ }
+    }
+    return refreshOnce();
   }
 
   return {

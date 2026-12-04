@@ -79,6 +79,19 @@ async function newSession(env, { acct, profile, clientId, app }, at = Date.now()
   return { session, account: accountView(profile, app, clientId) };
 }
 
+// A sign-in in use stays (Dalton 2026-12-04 "ensure teachers stay logged in"): the first teacher
+// call of a day writes the session again with a fresh SESSION_TTL_S, so only 30 days WITHOUT RoomDJ
+// sign a teacher out. `seen` (ms) keeps it to one KV write a day; `at` is never touched, so "Sign out
+// my other devices" still works. A failed write (KV allows one write a second per key: a page sends
+// several calls at once) changes nothing: the next call tries again.
+export const RENEW_AFTER_MS = 24 * 3600 * 1000;
+async function renewSession(env, key, s, now = Date.now()) {
+  if (typeof s.seen === 'number' && now - s.seen < RENEW_AFTER_MS && s.seen <= now) return;
+  try {
+    await env.CLASS_KV.put(key, JSON.stringify({ ...s, seen: now }), { expirationTtl: SESSION_TTL_S });
+  } catch { /* try again next call */ }
+}
+
 /**
  * The signed-in teacher of a request (header authorization: Bearer <session>):
  * null (no session header), a 401 Response (unknown, expired, signed out by "Sign out my other
@@ -95,6 +108,7 @@ export async function teacherSession(request, env) {
   // a short edge cache: a sign-out reaches every computer within about a minute
   const out = Number(await env.CLASS_KV.get(sessOutKey(profile.id), { cacheTtl: 60 }));
   if (out > 0 && !(typeof s.at === 'number' && s.at >= out)) return json(401, SESSION_GONE);
+  await renewSession(env, key, s);
   return { profile, app: s.app, clientId: s.clientId, key, acct: s.acct };
 }
 

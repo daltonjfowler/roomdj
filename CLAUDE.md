@@ -842,6 +842,16 @@ Claude account).
    teachers" on queue, Needs a look and search rows (by banKey, list cached 5 min); start screen "⛔ Other
    teachers' bans" with Ban for me (copied to the teacher's own list, reason 'shared'). The counts were
    backfilled once from every ban list on 2026-11-17.
+50. Teachers stay signed in (Dalton, 2026-12-04: "Ensure teachers stay logged in"). (a) src/auth.js
+   `renewSession`: the first teacher call of a day (`seen` older than RENEW_AFTER_MS) writes the session again
+   with a fresh SESSION_TTL_S, so only 30 days WITHOUT RoomDJ end a sign-in; `at` is never changed (Sign out my
+   other devices still works); a failed KV write is ignored (never a 401). (b) The host page's "Stay signed in
+   on this computer" starts TICKED; unticking it is remembered on that computer (localStorage
+   `cq.signinStay = '0'`). Dalton chose this knowing a forgotten tick on a shared Chromebook leaves RoomDJ signed
+   in there; the warning stays. (c) web/src/spotify-auth.js: tabs share one Spotify login, so a refresh runs
+   under a Web Lock (`cq.spotify.refresh`), first takes a newer login another tab saved, and a refused refresh
+   forgets the login only if it is still the refused one (it used to sign every tab out of Spotify).
+   test/auth.test.mjs, test/spotify-refresh.test.mjs.
 
 ## Commands
 `npm run stats` (READ-ONLY summary of the live site: teachers on RoomDJ's app and who signed in / is linked, free teachers and new ones per day, active sign-ins, today's free use, the chart pre-check, checked songs; Cloudflare API with Wrangler's login). Theme: nothing saved = Dark (theme-boot.js + src/theme.js; static pages use theme-boot.js too); browser tests that compare light and dark save `cq.theme = 'system'` first.

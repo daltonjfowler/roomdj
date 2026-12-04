@@ -171,7 +171,7 @@ try {
     spotify: JSON.parse(localStorage.getItem('cq.spotify') ?? 'null'),
     url: location.href,
   }));
-  check('session in this tab only (Stay signed in not ticked)', store.tab && store.computer === null, JSON.stringify(store));
+  check('session in this tab AND on this computer (Stay signed in ticked by default)', store.tab && Boolean(store.computer), JSON.stringify(store));
   check('the sign-in also connected Spotify for playback (own Client ID)', store.spotify?.clientId === OWN && store.spotify?.access?.startsWith('ACC_'), JSON.stringify(store.spotify));
   check('no code or state left in the address bar', !/[?&](code|state)=/.test(store.url), store.url);
   for (let i = 0; i < 100 && !(await visible(rivera.page, '#usageNote')); i++) await new Promise((r) => setTimeout(r, 100));

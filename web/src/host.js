@@ -299,6 +299,12 @@ let testAiOff = false; // local browser tests only (TEST_AI_OFF=on): the old AI 
 const OWN_ID = 'cq.ownClientId'; // the Client ID typed last time on this computer (public, not a secret)
 const LAST_APP = 'cq.signinApp'; // 'own' | 'shared': the Spotify app this computer signed in with last
 let signinMode = 'own'; // what the big button signs in with: 'own' (the Client ID box) or 'shared' (RoomDJ's app)
+// "Stay signed in on this computer": TICKED unless the teacher unticked it on this computer last time
+// (Dalton 2026-12-04: unticked, a new tab or a browser restart signed teachers out).
+const STAY = 'cq.signinStay'; // '0': unticked last time
+function stayChoice() {
+  try { return localStorage.getItem(STAY) !== '0'; } catch { return true; }
+}
 
 /**
  * The sign-in step's view: 'setup' (first time: make your own Spotify app, most teachers; invited
@@ -323,6 +329,7 @@ async function showSignin(message = '') {
   let own = null, last = null;
   try { own = localStorage.getItem(OWN_ID); last = localStorage.getItem(LAST_APP); } catch { /* blocked */ }
   if (own && !$('#clientId').value) $('#clientId').value = own;
+  $('#signinRemember').checked = stayChoice();
   signinMode = last === 'shared' && sharedClientId ? 'shared' : 'own';
   // A failed sign-in shows the setup steps again: they are what fixes most of them.
   const ready = !message && (signinMode === 'shared' || Boolean(own));
@@ -361,7 +368,11 @@ $('#signinStep').addEventListener('submit', async (e) => {
     try { localStorage.setItem(OWN_ID, clientId); } catch { /* blocked */ }
   }
   if (!clientId) return;
-  try { localStorage.setItem(LAST_APP, signinMode); } catch { /* blocked */ }
+  try {
+    localStorage.setItem(LAST_APP, signinMode);
+    if ($('#signinRemember').checked) localStorage.removeItem(STAY);
+    else localStorage.setItem(STAY, '0');
+  } catch { /* blocked */ }
   $('#signinBtn').disabled = true;
   $('#sharedBtn').disabled = true;
   const then = ['board', 'admin'].includes(new URLSearchParams(location.search).get('then')) ? new URLSearchParams(location.search).get('then') : null;
