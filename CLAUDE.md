@@ -852,6 +852,13 @@ Claude account).
    under a Web Lock (`cq.spotify.refresh`), first takes a newer login another tab saved, and a refused refresh
    forgets the login only if it is still the refused one (it used to sign every tab out of Spotify).
    test/auth.test.mjs, test/spotify-refresh.test.mjs.
+51. ❓ Not on the service (Dalton, 2026-12-05: King Gizzard left Spotify in 2025, so "Deadstick" came up in the
+   Apple search, won the vote and was only skipped at its turn; protocol.js 'unplayable'). The host page checks
+   each song as it joins the queue with its own player (`check()`, Spotify only, one at a time, cached in
+   sessionStorage like a play). 'none' or 'explicit' → `{ t: 'unplayable', id, status }`: the room takes it out
+   of the queue, gives the credit back, ends the student's back-to-work rest and tells them; not in Blocked
+   today (not the student's fault). Unknown (not connected, offline) is tried again later, never removed.
+   pickMatch also skips a track with `is_playable: false`.
 
 ## Commands
 `npm run stats` (READ-ONLY summary of the live site: teachers on RoomDJ's app and who signed in / is linked, free teachers and new ones per day, active sign-ins, today's free use, the chart pre-check, checked songs; Cloudflare API with Wrangler's login). Theme: nothing saved = Dark (theme-boot.js + src/theme.js; static pages use theme-boot.js too); browser tests that compare light and dark save `cq.theme = 'system'` first.

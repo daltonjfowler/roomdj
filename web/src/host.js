@@ -1063,6 +1063,7 @@ function onMessage(msg) {
       noteRests(msg.state);
       render(msg.state);
       syncPlayback();
+      checkQueue();
       // Background music: off in cleanup mode; back when nothing plays and the queue is empty.
       filler.setBlocked(msg.state.cleanup === true);
       if (!msg.state.nowPlaying && msg.state.queue.length === 0) {
@@ -2304,6 +2305,9 @@ $('#closeBtn').addEventListener('click', async () => {
 // ---- Playback ----
 // Browsers block sound until someone clicks, so nothing plays before "Start music".
 let player = null;
+const checked = new Set(); // queue item ids this player has checked (checkQueue)
+let checkingQueue = false;
+const NOT_ON = { none: (s) => `Spotify does not have "${s.title}" by ${s.artist}.`, explicit: (s) => `Spotify only has the explicit version of "${s.title}".` };
 let started = false;
 let paused = false;
 let loadedId = null;
@@ -2350,6 +2354,8 @@ function usePlayer(next) {
   $('#playerWarn').hidden = true;
   filler?.playerChanged();
   syncPlayback();
+  checked.clear(); // another service: every song is checked again with it
+  checkQueue();
 }
 // Background music (filler.js): when the teacher starts it, a queue song playing now pauses, and
 // the room counts as started (songs students suggest then play, and pause it).
@@ -2387,6 +2393,38 @@ function requestNext(fromId, failed = false) {
   if (state?.cleanup) return; // cleanup time: no next song
   if (nextAsked.from === fromId && Date.now() - nextAsked.at < NEXT_RETRY_MS) return;
   if (conn?.send({ t: 'next', from: fromId, ...(failed ? { failed: true } : {}) })) nextAsked = { from: fromId, at: Date.now() };
+}
+
+/**
+ * ❓ NOT ON THE SERVICE (protocol.js; Dalton 2026-12-05: King Gizzard's "Deadstick" came up in search, won the
+ * vote and was only skipped at its turn, because the band left Spotify in 2025 and Apple, which the search
+ * uses, still has it). Each song is checked with this page's player when it joins the queue (Spotify only:
+ * a player with check()). One it cannot play leaves the queue at once; the student gets their pick back.
+ * One at a time; 'unknown' (not connected, offline) is tried again with the next state.
+ */
+async function checkQueue() {
+  if (checkingQueue || !player?.check) return;
+  checkingQueue = true;
+  try {
+    for (;;) {
+      const p = player;
+      const item = state?.queue?.find((q) => !checked.has(q.id));
+      if (!item || !p?.check) return;
+      checked.add(item.id);
+      const status = await p.check(item.song);
+      if (p !== player) { queueMicrotask(checkQueue); return; } // another service now: check again with it
+      if (status === null) { checked.delete(item.id); return; }
+      if (!NOT_ON[status] || !state?.queue?.some((q) => q.id === item.id)) continue;
+      if (conn?.send({ t: 'unplayable', id: item.id, status })) {
+        toast(`${NOT_ON[status](item.song)} Took it out of the queue; the student can pick another.`, 'warn', 8000);
+      } else {
+        checked.delete(item.id);
+        return;
+      }
+    }
+  } finally {
+    checkingQueue = false;
+  }
 }
 
 function syncPlayback() {

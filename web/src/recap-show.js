@@ -16,6 +16,7 @@ import { byLabel } from '../../shared/protocol.js';
 export const SLIDE_MS = 5500;
 const TOP5_SLIDE_MS = 4000;
 const REVEAL_MS = 1400;
+const MIN_FIT = 0.3; // the smallest a slide shrinks to (recap-show.css --fit)
 const CONFETTI = 28;
 const COLORS = ['#f472b6', '#fbbf24', '#34d399', '#60a5fa', '#a78bfa', '#f87171'];
 
@@ -132,12 +133,40 @@ export function initRecapShow({ onStart = () => {}, onEnd = () => {}, onReveal =
     setTimeout(() => box.remove(), 1700);
   }
 
+  /**
+   * Shrink the slide until all of it is on screen (Dalton 2026-12-05: "recap getting cutoff when fullscreened in
+   * browser"). The sizes follow the window's width, so a long song title, a cover and a two-line name ran past
+   * the bottom of a wide screen. --fit (recap-show.css) scales every size; text wraps differently as it
+   * shrinks, so it is measured again each step. Layout sizes only: the reveal's transform does not count.
+   */
+  function fitSlide() {
+    const slide = stage.querySelector('.show-slide');
+    if (!slide) return;
+    slide.style.setProperty('--fit', '1');
+    const cs = getComputedStyle(stage);
+    const h = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const w = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (h <= 0 || w <= 0) return; // not shown yet
+    let fit = 1;
+    for (let step = 0; step < 10; step++) {
+      const ratio = Math.min(h / slide.scrollHeight, w / slide.scrollWidth);
+      if (ratio >= 1 || fit <= MIN_FIT) break;
+      fit = Math.max(MIN_FIT, fit * Math.max(0.6, Math.min(0.97, Math.sqrt(ratio))));
+      slide.style.setProperty('--fit', fit.toFixed(3));
+    }
+  }
+  // Full screen on or off, a window resized, a projector plugged in: fit the slide on screen again.
+  new ResizeObserver(() => { if (dlg.open) fitSlide(); }).observe(stage);
+
   function show(i) {
     clearTimers();
     index = Math.max(0, Math.min(slides.length - 1, i));
     const s = slides[index];
-    stage.className = `show-stage show-${s.kind}`;
+    // kind-*, not show-*: "show-versus" and "show-title" are slide parts, and on the stage they made it a
+    // three-column grid only 1500px wide (the finale cut off on the right) and gave it the title's font.
+    stage.className = `show-stage kind-${s.kind}`;
     stage.innerHTML = `<div class="show-slide">${s.html}</div>`;
+    fitSlide();
     dlg.dataset.slide = String(index);
     dlg.dataset.kind = s.kind;
     $('#showCount').textContent = `${index + 1} / ${slides.length}`;

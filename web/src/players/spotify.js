@@ -407,6 +407,21 @@ export function createSpotifyPlayer({ auth, notify = () => {} } = {}) {
     name: 'Spotify (full songs)',
     canPlay: (s) => Boolean(s?.id),
 
+    /**
+     * Can this account play the song? (host.js checkQueue, protocol.js NOT ON THE SERVICE.) 'ok' | 'none'
+     * (Spotify does not have it: King Gizzard left Spotify in 2025, Apple still has them) | 'explicit' (only
+     * the explicit version) | null (cannot tell now: not connected, offline, Spotify busy). Cached like a play.
+     */
+    async check(s) {
+      if (unusable || !auth?.connected() || !s?.id) return null;
+      try {
+        const m = await resolve(s);
+        return m.status;
+      } catch {
+        return null;
+      }
+    },
+
     load(s) {
       const mine = ++seq;
       halt();

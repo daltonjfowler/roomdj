@@ -1050,6 +1050,12 @@ export const ART_RATE = 20;
 //                                                      'restingAll'; students get a new 'repeats'
 //           { t: 'artShow', key }                      🖼 Show anyway: this cover shows for this teacher
 //                                                      profile from now on (ALBUM ART above)
+//           { t: 'unplayable', id, status }            NOT ON THE SERVICE (CLAUDE.md invariant 51): the host's
+//                                                      player cannot play this queued item; status 'none'
+//                                                      (the service does not have it) | 'explicit' (only
+//                                                      explicit there). Out of the queue, credit back, rest
+//                                                      ended, the student gets 'unplayable'. Not in Blocked
+//                                                      today. An id no longer queued: ignored.
 //           { t: 'close' }                             close the room; all room data is deleted
 //           { t: 'lookupResult', id, status, results? }  the answer to a 'lookup': the HTTP status
 //                                                      of the page's own iTunes fetch and, for 200,
@@ -1115,6 +1121,8 @@ export const ART_RATE = 20;
 //                                                      (Remove or a blocked word; never Ban).
 //                                                      why (not allowed): the teacher's reason + note,
 //                                                      or blocked_word. Also sent for "Allow anyway".
+//  { t: 'unplayable', id, song, title, status, refunded? }  to the student whose queued song the class's
+//                                                      music service cannot play (host 'unplayable')
 //  { t: 'removed', id, song, title, why }              to the student whose queued (or playing) song
 //                                                      the teacher vetoed or banned, or a new blocked
 //                                                      word removed (id = the queue item id)

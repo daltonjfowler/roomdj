@@ -177,6 +177,7 @@ export function pickMatch(song, tracks) {
   for (const track of tracks ?? []) {
     const score = matchScore(song, track);
     if (!score) continue;
+    if (track.is_playable === false) continue; // listed, but not playable here (market=from_token says so)
     if (track.explicit !== false) { sawExplicit = true; continue; } // missing flag counts as explicit
     if (score > bestScore) { best = track; bestScore = score; }
   }

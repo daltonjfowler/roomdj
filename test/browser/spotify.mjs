@@ -267,6 +267,8 @@ try {
         const artist = (q.match(/artist:"([^"]*)"/) ?? [])[1] ?? '';
         const id = title.replace(/\W+/g, '').toLowerCase();
         const explicit = explicitTitle && title.toLowerCase().includes(explicitTitle.toLowerCase());
+        // King Gizzard left Spotify in 2025 (Dalton 2026-12-05: "Deadstick" came up but would not play).
+        if (/deadstick/i.test(title)) return r.fulfill({ headers: CORS, json: { tracks: { items: [] } } });
         return r.fulfill({ headers: CORS, json: { tracks: { items: [{ uri: `spotify:track:${id}`, name: title, artists: [{ name: artist }], duration_ms: 0, explicit }] } } });
       }
       if (url.pathname === '/v1/me/player/play' && refuse.left > 0) {
@@ -330,6 +332,19 @@ try {
     await until(() => s1.msgs.filter((m) => m.t === 'suggested').length >= 2, { timeout: 20_000 });
     check('room test: two songs queued', s1.msgs.filter((m) => m.t === 'suggested' && m.ok).length === 2, JSON.stringify(s1.msgs.filter((m) => m.t === 'suggested')));
 
+    // ❓ Not on the service (CLAUDE.md invariant 51): the host page checks each song as it joins the queue.
+    const outA = await until(() => s1.msgs.find((m) => m.t === 'unplayable' && m.song === songA.id), { timeout: 15_000 });
+    check('explicit-only song: out of the queue at once, the student told why', outA?.status === 'explicit', JSON.stringify(s1.msgs.filter((m) => m.t === 'unplayable')));
+    check('explicit-only song: the teacher gets a notice', /explicit version/.test(await toasts(p)), await toasts(p));
+    const waiting = () => host.msgs.findLast((m) => m.t === 'state')?.state.queue.map((q) => q.song.id) ?? [];
+    check('explicit-only song: only the clean song waits', waiting().length === 1 && waiting()[0] === songB.id, JSON.stringify(waiting()));
+    const songGone = await find('Deadstick King Gizzard');
+    s1.send(JSON.stringify({ t: 'suggest', song: songGone.id }));
+    const outD = await until(() => s1.msgs.find((m) => m.t === 'unplayable' && m.song === songGone.id), { timeout: 15_000 });
+    check(`a song Spotify does not have ("${songGone.title}" by ${songGone.artist}): out of the queue, the student told`, outD?.status === 'none', JSON.stringify(outD));
+    check('not on Spotify: never in Blocked today', !host.msgs.findLast((m) => m.t === 'blocked')?.list?.some((b) => b.song?.id === songGone.id));
+    check('not on Spotify: the clean song still waits', waiting().length === 1 && waiting()[0] === songB.id, JSON.stringify(waiting()));
+
     // ⭐ Save to RoomDJ Favs from a waiting song's ⋯ menu (2026-10-20), not only the song playing.
     const rowB = await until(() => host.msgs.findLast((m) => m.t === 'state')?.state.queue.find((q) => q.song.id === songB.id)?.id);
     const favItem = `#queue [data-id="${rowB}"] button[data-act="favs"]`;
@@ -344,8 +359,6 @@ try {
     check('the same song again: "already in RoomDJ Favs", not added twice', Boolean(again) && favs.added.length === 1);
 
     await p.page.click('#startBtn');
-    const skipped = await until(async () => /explicit version/.test(await toasts(p)), { timeout: 15_000 });
-    check('explicit-only song skipped with a notice', Boolean(skipped), await toasts(p));
     const started = await until(() => plays.length > 0, { timeout: 15_000 });
     check('clean song started on the RoomDJ device, one track, no Spotify queue', started && plays[0].device === 'DEV1'
       && plays[0].body.uris?.length === 1 && plays.length === 1, JSON.stringify(plays));
@@ -384,7 +397,7 @@ try {
     const nowId = () => host.msgs.findLast((m) => m.t === 'state')?.state.nowPlaying?.song?.id;
     refuse.left = 1; // Spotify refuses the third song once, for a reason that is not Premium
     s1.send(JSON.stringify({ t: 'suggest', song: songC.id }));
-    await until(() => s1.msgs.filter((m) => m.t === 'suggested').length >= 3, { timeout: 20_000 });
+    await until(() => s1.msgs.filter((m) => m.t === 'suggested').length >= 4, { timeout: 20_000 }); // A, B, Deadstick, C
     const playing = await until(() => nowId() === songC.id && plays.length === 3, { timeout: 15_000 });
     check('third song (relink test) starts', Boolean(playing), JSON.stringify({ now: nowId(), plays: plays.length }));
     check('a passing 403: a new speaker, playback moved to it, the song plays', refuse.seen === 1 && transfers.length === 1 && transfers[0].device_ids?.[0] === 'DEV1', JSON.stringify({ refuse, transfers }));

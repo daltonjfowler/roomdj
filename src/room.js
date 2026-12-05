@@ -2299,6 +2299,21 @@ export class Room extends DurableObject {
         return this.commit();
       case 'artShow':
         return this.artShow(ws, msg.key);
+      case 'unplayable': {
+        // ❓ NOT ON THE SERVICE (protocol.js): the host's player cannot play this queued song (not on
+        // Spotify, or only explicit there). Not the student's fault: out of the queue, the credit back,
+        // the back-to-work rest ended so they can pick another now; not in Blocked today.
+        const item = veto(room, String(msg.id ?? ''));
+        if (!item) return; // gone already (played, vetoed): nothing to say
+        const refunded = refundItem(room, item);
+        letBackIn(room, item.device);
+        this.sendStudent(item.device, {
+          t: 'unplayable', id: item.id, song: item.song.id, title: item.song.title,
+          status: msg.status === 'explicit' ? 'explicit' : 'none', ...(refunded !== null ? { refunded: true } : {}),
+        });
+        console.log(JSON.stringify({ message: 'not on the service', song: item.song.id, service: room.service ?? null }));
+        return this.commit();
+      }
       case 'close':
         return this.closeRoom();
       default:

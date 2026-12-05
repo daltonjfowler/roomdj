@@ -113,6 +113,15 @@ test('explicit safety: a clean version is used, an explicit-only song is skipped
   assert.deepEqual(pickMatch(song(), [track({ name: 'Other' })]), { status: 'none' });
 });
 
+test('a track Spotify lists but will not play for this account is no match (invariant 51)', () => {
+  const locked = track({ uri: 'spotify:track:locked', is_playable: false, duration_ms: 240_000 });
+  const open = track({ uri: 'spotify:track:open', is_playable: true, duration_ms: 230_000 });
+  assert.equal(pickMatch(song(), [locked, open]).uri, 'spotify:track:open');
+  assert.deepEqual(pickMatch(song(), [locked]), { status: 'none' });
+  // No is_playable field (a search without market): as before.
+  assert.equal(pickMatch(song(), [track()]).status, 'ok');
+});
+
 test('combining two searches: ok beats explicit beats none', () => {
   assert.equal(combineMatches([{ status: 'explicit' }, { status: 'ok', uri: 'u' }]).uri, 'u');
   assert.equal(combineMatches([{ status: 'none' }, { status: 'explicit' }]).status, 'explicit');

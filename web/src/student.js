@@ -555,6 +555,14 @@ function onMessage(msg) {
       }
       renderResults();
       break;
+    case 'unplayable': {
+      // ❓ NOT ON THE SERVICE (protocol.js): the class's music service does not have it.
+      myIds.delete(msg.id);
+      refused.set(msg.song, 'Not on Spotify');
+      const what = msg.status === 'explicit' ? `Spotify only has the explicit version of "${msg.title}"` : `"${msg.title}" is not on Spotify`;
+      tell(`${what}, so it cannot play in this class. Pick a different song!${msg.refunded ? ' Your credit came back.' : ''}`, 'warn', 9000);
+      break;
+    }
     case 'reviewed': {
       checking.delete(msg.song);
       if (msg.allowed) {
