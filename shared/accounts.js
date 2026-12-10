@@ -11,13 +11,13 @@ export function cleanClientId(raw) {
 }
 
 // Own Spotify apps end (Dalton, 2026-12-10): Spotify's developer terms no longer allow teachers'
-// personal developer apps, so from Friday 2026-12-18 00:00 US Eastern no sign-in, sign-up or session
-// from an own app works (src/auth.js). Nothing is deleted. RoomDJ's shared app is not affected.
+// personal developer apps, so after Friday 2026-12-18 (Saturday 00:00 US Eastern; Dalton: "Friday night
+// it goes down") no sign-in, sign-up or session from an own app works (src/auth.js). Nothing is deleted. RoomDJ's shared app is not affected.
 // The wrangler var OWN_APPS_END moves it without a code change: an ISO time, or 'never'.
-export const OWN_APPS_END = '2026-12-18T00:00:00-05:00';
+export const OWN_APPS_END = '2026-12-19T00:00:00-05:00';
 export const OWN_CLOSED = {
   error: 'own_closed',
-  message: 'Since December 18, RoomDJ no longer works with your own Spotify developer app: Spotify\'s developer terms do not allow it. Dalton is asking Spotify for an approved way and will let you know.',
+  message: 'New sign-ups coming soon. RoomDJ is paused for your own Spotify developer app while Dalton applies to Spotify for an approved way to keep RoomDJ free.',
 };
 
 /** True once own Spotify apps are turned off (env.OWN_APPS_END, else OWN_APPS_END). */

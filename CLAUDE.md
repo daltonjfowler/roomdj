@@ -861,14 +861,15 @@ Claude account).
    pickMatch also skips a track with `is_playable: false`.
 52. Own Spotify apps end (Dalton, 2026-12-10: Spotify's developer terms no longer allow teachers' personal
    developer apps; "auto disable login and new sign ups for developer accounts"). shared/accounts.js
-   OWN_APPS_END = 2026-12-18 00:00 US Eastern; wrangler var OWN_APPS_END (ISO time or 'never') moves it with
+   OWN_APPS_END = 2026-12-19 00:00 US Eastern (Dalton: "Friday night it goes down"); wrangler var OWN_APPS_END (ISO time or 'never') moves it with
    no code change. From then src/auth.js refuses an own-app sign-in or sign-up (403 own_closed, before Spotify
    is asked) and every own-app session (401 own_closed). NOTHING is deleted (profiles, bans, approvals stay),
    so moving the date back brings everyone back. RoomDJ's shared app (SPOTIFY_CLIENT_ID) is NOT affected.
-   GET /api/config `ownAppsClosed` → the host sign-in shows #ownClosed and signs in with the shared app only.
+   GET /api/config `ownAppsClosed` → the host sign-in shows #ownClosed ("New sign-ups coming soon") and signs in
+   with the shared app only, and the notice popup stops (it warns before the end).
    The teacher page also shows a service notice popup (#noticeDlg) on the first visit of each day
    (localStorage cq.notice.2026-12-18 = local date), not in automated browsers (navigator.webdriver).
-   Unit tests set OWN_APPS_END 'never'; after 2026-12-18 browser tests that sign in with an own app
+   Unit tests set OWN_APPS_END 'never'; from 2026-12-19 browser tests that sign in with an own app
    (test:signin) need `--var OWN_APPS_END:never`. test:notice, test:ownclosed (server with the end in the past).
 
 ## Commands

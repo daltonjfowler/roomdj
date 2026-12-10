@@ -67,7 +67,7 @@ try {
     await page.locator('#ownClosed').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
     const vis = (sel) => page.locator(sel).isVisible();
     check(`the note shows${label}`, await vis('#ownClosed'));
-    check(`it says December 18${label}`, /December 18/.test(await page.textContent('#ownClosed')));
+    check(`it says new sign-ups are coming soon${label}`, /New sign-ups coming soon/.test(await page.textContent('#ownClosed')));
     check(`no own-app steps or Client ID box${label}`, !(await vis('#signinSetup')) && !(await vis('#clientId')));
     check(`no "different app" and no small shared link${label}`, !(await vis('#otherApp')) && !(await vis('#sharedRow')));
     check(`the shared line and the big button show${label}`, (await vis('#ownClosedShared')) && (await vis('#signinBtn')));
@@ -79,6 +79,15 @@ try {
     check(`no page errors${label}`, errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
+  // The notice popup warns before the end only (host.js showNotice); as a real teacher (no webdriver).
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  const page = await ctx.newPage();
+  await page.goto(new URL('host/', BASE).href);
+  await page.locator('#ownClosed').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  check('no notice popup after the end', !(await page.locator('#noticeDlg').evaluate((d) => d.open)));
+  await ctx.close();
 } finally {
   await browser.close();
 }

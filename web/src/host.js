@@ -339,7 +339,7 @@ async function showSignin(message = '') {
   if (ownClosed) {
     signinMode = 'shared';
     // a refused own-app sign-in or session (or the plain "sign in again") says nothing the note does not
-    $('#signinMsg').textContent = /no longer works with your own Spotify|^Sign in with Spotify again\.$/.test(message) ? '' : message;
+    $('#signinMsg').textContent = /^New sign-ups coming soon|^Sign in with Spotify again\.$/.test(message) ? '' : message;
     signinView('closed');
     return $('#signinBtn').focus({ preventScroll: true });
   }
@@ -426,15 +426,17 @@ $('#disclaimerOk').addEventListener('click', async () => {
   $('#disclaimerDlg').close();
 });
 
-// ---- Service notice (Dalton, 2026-12-10: Spotify developer terms, December 18) ----
+// ---- Service notice (Dalton, 2026-12-10: Spotify developer terms, own apps off after Friday December 18) ----
 // Shown on the first visit of each day (Dalton: "every initial visit for day"): closing it (Got it or
 // Esc) keeps today's local date on this computer, and it comes back tomorrow. Not in automated browsers
 // (navigator.webdriver): the browser tests would hit a modal on every page; test/browser/notice.mjs
 // turns that off to test it.
 const NOTICE_KEY = 'cq.notice.2026-12-18';
 const noticeDay = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
-function showNotice() {
+async function showNotice() {
   if (navigator.webdriver) return;
+  await configReady;
+  if (ownClosed) return; // a warning before the end; after it the sign-in says "New sign-ups coming soon"
   try { if (localStorage.getItem(NOTICE_KEY) === noticeDay()) return; } catch { /* blocked: show it */ }
   const dlg = $('#noticeDlg');
   if (!dlg.open) dlg.showModal();

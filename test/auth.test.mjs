@@ -44,7 +44,7 @@ globalThis.fetch = async (url, init = {}) => {
   throw new Error(`unexpected fetch ${u}`);
 };
 
-// OWN_APPS_END 'never': these tests are about own apps working (they would fail after 2026-12-18).
+// OWN_APPS_END 'never': these tests are about own apps working (they would fail from 2026-12-19).
 const env = () => ({ CLASS_KV: fakeKv(), SPOTIFY_CLIENT_ID: SHARED, OWN_APPS_END: 'never' });
 const verifier = 'v'.repeat(64);
 
@@ -298,11 +298,11 @@ test('a sign-in in use stays: renewed once a day with a fresh 30 days, `at` kept
   e.CLASS_KV.put = put;
 });
 
-test('own apps end: 2026-12-18 00:00 Eastern by default; OWN_APPS_END moves it or says never', () => {
-  const end = Date.parse('2026-12-18T05:00:00Z');
+test('own apps end: Friday night, 2026-12-19 00:00 Eastern by default; OWN_APPS_END moves it or says never', () => {
+  const end = Date.parse('2026-12-19T05:00:00Z');
   assert.equal(Date.parse(OWN_APPS_END), end);
-  assert.equal(ownAppsClosed({}, end - 1), false, 'Thursday night still works');
-  assert.equal(ownAppsClosed({}, end), true, 'Friday 00:00 Eastern: off');
+  assert.equal(ownAppsClosed({}, Date.parse('2026-12-18T23:59:00-05:00')), false, 'all of Friday still works');
+  assert.equal(ownAppsClosed({}, end), true, 'Saturday 00:00 Eastern: off');
   assert.equal(ownAppsClosed({ OWN_APPS_END: 'never' }, end + 1e12), false);
   assert.equal(ownAppsClosed({ OWN_APPS_END: '2027-01-01T00:00:00-05:00' }, end), false, 'moved later');
   assert.equal(ownAppsClosed({ OWN_APPS_END: '2020-01-01' }, end - 1e10), true, 'moved earlier');
@@ -324,7 +324,7 @@ test('own apps end: no own-app sign-in or sign-up, own sessions stop, nothing de
   const again = await signIn(e, OWN);
   assert.equal(again.status, 403, 'a known own-app teacher cannot sign in');
   assert.equal(again.data.error, 'own_closed');
-  assert.match(again.data.message, /December 18/);
+  assert.match(again.data.message, /^New sign-ups coming soon/);
   who = { id: 'brand-new', display_name: 'Ms New' };
   const fresh = await signIn(e, OWN);
   assert.equal(fresh.status, 403, 'no new own-app sign-ups');
