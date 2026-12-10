@@ -52,7 +52,8 @@
     "test:hardening": "node test/browser/hardening.mjs",
     "test:signin": "node test/browser/signin.mjs",
     "icons": "node scripts/make-icons.mjs web/public",
-    "stats": "node scripts/stats.mjs"
+    "stats": "node scripts/stats.mjs",
+    "test:notice": "node test/browser/notice.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.11.0",

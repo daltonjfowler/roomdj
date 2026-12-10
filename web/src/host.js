@@ -413,6 +413,23 @@ $('#disclaimerOk').addEventListener('click', async () => {
   $('#disclaimerDlg').close();
 });
 
+// ---- Service notice (Dalton, 2026-12-10: Spotify developer terms, December 18) ----
+// Shown when this page opens until the teacher presses "Got it"; remembered on this computer only.
+// A new notice gets a new key so everyone sees it once. Not in automated browsers (navigator.webdriver):
+// the browser tests would hit a modal on every page; test/browser/notice.mjs turns that off to test it.
+const NOTICE_KEY = 'cq.notice.2026-12-18';
+function showNotice() {
+  if (navigator.webdriver) return;
+  try { if (localStorage.getItem(NOTICE_KEY) === 'seen') return; } catch { /* blocked: show it */ }
+  const dlg = $('#noticeDlg');
+  if (!dlg.open) dlg.showModal();
+}
+$('#noticeOk').addEventListener('click', () => {
+  try { localStorage.setItem(NOTICE_KEY, 'seen'); } catch { /* blocked: shows again next time */ }
+  $('#noticeDlg').close();
+});
+showNotice();
+
 /** Signed in: on to the board (it asked), else reload as that teacher (their preferences, their Spotify). */
 function afterSignin(done) {
   chooseProfile(done.account.profile);
