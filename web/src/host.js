@@ -291,11 +291,13 @@ async function checkProfile() {
 let sharedClientId = null; // RoomDJ's own Spotify app (GET /api/config), null: none
 const configReady = fetch('/api/config').then((r) => r.json()).then((c) => {
   sharedClientId = c?.services?.spotify?.clientId ?? null;
+  ownClosed = c?.ownAppsClosed === true;
   testAiOff = c?.testAiOff === true;
   $('#testAiSwitches').hidden = !testAiOff;
   $('#couponsSetting').hidden = c?.coupons !== true; // 🎟 built dark: only while the server takes coupons
 }).catch(() => {});
 let testAiOff = false; // local browser tests only (TEST_AI_OFF=on): the old AI switches show
+let ownClosed = false; // own Spotify apps turned off (shared/accounts.js OWN_APPS_END): the shared app only
 const OWN_ID = 'cq.ownClientId'; // the Client ID typed last time on this computer (public, not a secret)
 const LAST_APP = 'cq.signinApp'; // 'own' | 'shared': the Spotify app this computer signed in with last
 let signinMode = 'own'; // what the big button signs in with: 'own' (the Client ID box) or 'shared' (RoomDJ's app)
@@ -308,16 +310,20 @@ function stayChoice() {
 
 /**
  * The sign-in step's view: 'setup' (first time: make your own Spotify app, most teachers; invited
- * teachers take the small "no setup" link), 'ready' (back on this computer: one button) or 'busy'
- * (back from Spotify, signing in).
+ * teachers take the small "no setup" link), 'ready' (back on this computer: one button), 'closed'
+ * (own apps turned off: a note, and the big button signs in with the shared app if there is one)
+ * or 'busy' (back from Spotify, signing in).
  */
 function signinView(view) {
+  const noButton = view === 'busy' || (view === 'closed' && !sharedClientId);
   $('#signinSetup').hidden = view !== 'setup';
   $('#signinReady').hidden = view !== 'ready';
+  $('#ownClosed').hidden = view !== 'closed';
+  $('#ownClosedShared').hidden = !sharedClientId;
   $('#otherApp').hidden = view !== 'ready';
   $('#sharedRow').hidden = view !== 'setup' || !sharedClientId;
-  $('#signinStep').querySelector('.remember-row').hidden = view === 'busy';
-  $('#signinBtn').hidden = view === 'busy';
+  $('#signinStep').querySelector('.remember-row').hidden = noButton;
+  $('#signinBtn').hidden = noButton;
 }
 
 async function showSignin(message = '') {
@@ -330,6 +336,13 @@ async function showSignin(message = '') {
   try { own = localStorage.getItem(OWN_ID); last = localStorage.getItem(LAST_APP); } catch { /* blocked */ }
   if (own && !$('#clientId').value) $('#clientId').value = own;
   $('#signinRemember').checked = stayChoice();
+  if (ownClosed) {
+    signinMode = 'shared';
+    // a refused own-app sign-in or session (or the plain "sign in again") says nothing the note does not
+    $('#signinMsg').textContent = /no longer works with your own Spotify|^Sign in with Spotify again\.$/.test(message) ? '' : message;
+    signinView('closed');
+    return $('#signinBtn').focus({ preventScroll: true });
+  }
   signinMode = last === 'shared' && sharedClientId ? 'shared' : 'own';
   // A failed sign-in shows the setup steps again: they are what fixes most of them.
   const ready = !message && (signinMode === 'shared' || Boolean(own));
@@ -359,7 +372,7 @@ $('#copyRedirect').addEventListener('click', async () => {
 $('#signinStep').addEventListener('submit', async (e) => {
   e.preventDefault();
   let clientId = sharedClientId;
-  if (signinMode === 'own') {
+  if (signinMode === 'own' && !ownClosed) {
     clientId = cleanClientId($('#clientId').value);
     if (!clientId) {
       $('#signinMsg').textContent = 'Paste the Client ID from your Spotify app (step 4): 32 letters and numbers.';

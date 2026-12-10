@@ -13,7 +13,7 @@
 
 import { DISCLAIMER_VERSION, FREE_SIGNUPS_PER_DAY, FREE_USE_TTL_S, OWN_PROFILE_PREFIX, PROFILE_ID_PATTERN, SESSION_PATTERN, SESSION_TTL_S, sessOutKey } from '../shared/protocol.js';
 import { SPOTIFY_TOKEN_URL, randomToken, tokenRequestBody, tokensFromReply } from '../shared/spotify.js';
-import { accountView, appOf, cleanClientId, newOwnProfileId, startName } from '../shared/accounts.js';
+import { OWN_CLOSED, accountView, appOf, cleanClientId, newOwnProfileId, ownAppsClosed, startName } from '../shared/accounts.js';
 import { addProfile, findProfile } from '../shared/profiles.js';
 import { KV_PROFILES, ensureProfiles } from './profiles.js';
 import { addressOf } from './lockout.js';
@@ -108,6 +108,7 @@ export async function teacherSession(request, env) {
   // a short edge cache: a sign-out reaches every computer within about a minute
   const out = Number(await env.CLASS_KV.get(sessOutKey(profile.id), { cacheTtl: 60 }));
   if (out > 0 && !(typeof s.at === 'number' && s.at >= out)) return json(401, SESSION_GONE);
+  if (s.app === 'own' && ownAppsClosed(env)) return json(401, OWN_CLOSED); // kept, not deleted
   await renewSession(env, key, s);
   return { profile, app: s.app, clientId: s.clientId, key, acct: s.acct };
 }
@@ -134,6 +135,8 @@ async function signIn(request, env, url) {
     || !/^[A-Za-z0-9_.~-]{43,128}$/.test(verifier) || redirectUri !== `${url.origin}/host/`) {
     return json(400, LOGIN_FAILED);
   }
+  // Own apps turned off (shared/accounts.js OWN_APPS_END): refused before Spotify is asked.
+  if (appOf(clientId, env.SPOTIFY_CLIENT_ID) === 'own' && ownAppsClosed(env)) return json(403, OWN_CLOSED);
   const urls = spotifyUrls(env);
   let tokens, me;
   try {

@@ -22,6 +22,7 @@
 
 import { DEFAULT_SETTINGS, DEVICE_ID_PATTERN, ROOM_ID_PATTERN, SHELF_MAX } from '../shared/protocol.js';
 import { validateSettings } from '../shared/settings.js';
+import { ownAppsClosed } from '../shared/accounts.js';
 import { normalizeCode, validateCode, validateUntil } from '../shared/code.js';
 import { shiftTimes, validateTimes } from '../shared/classtime.js';
 import { sha256Hex } from './room.js';
@@ -722,6 +723,8 @@ export function serviceConfig(env, request) {
     // Student nicknames are made ("Brave Otter", shared/nickgen.js); typed ones only for local tests.
     typedNicknames: env.TYPED_NICKNAMES === 'on',
     testAiOff: env.TEST_AI_OFF === 'on', // local browser tests only: the host shows the old AI switches
+    // Own Spotify apps turned off (shared/accounts.js OWN_APPS_END): the sign-in shows only the shared app.
+    ownAppsClosed: ownAppsClosed(env),
   };
 }
 

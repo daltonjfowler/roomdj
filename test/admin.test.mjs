@@ -34,7 +34,7 @@ globalThis.fetch = async (url) => {
   return Response.json(who);
 };
 
-const env = () => ({ CLASS_KV: fakeKv(), SPOTIFY_CLIENT_ID: SHARED, ADMIN_PROFILES: 'teacher-1', TEACHER_KEY: 'k' });
+const env = () => ({ CLASS_KV: fakeKv(), SPOTIFY_CLIENT_ID: SHARED, ADMIN_PROFILES: 'teacher-1', TEACHER_KEY: 'k', OWN_APPS_END: 'never' });
 const link = (e, email, id) => e.CLASS_KV.put(`link:v1:${createHash('sha256').update(`email:${email}`).digest('hex')}`, id);
 async function signIn(e, id, email) {
   who = { id, display_name: id, email };

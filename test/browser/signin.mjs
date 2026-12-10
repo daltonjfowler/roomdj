@@ -7,7 +7,7 @@
 // local storage folder (the teacher list must start as the seed list):
 //   npm run build
 //   npx wrangler dev --ip 127.0.0.1 --port 8798 --local-upstream 127.0.0.1:8798 \
-//     --persist-to .wrangler/signin-test --var SPOTIFY_AUTH_TEST_BASE:http://127.0.0.1:8797 --var TYPED_NICKNAMES:off --var ADMIN_PROFILES:teacher-1
+//     --persist-to .wrangler/signin-test --var SPOTIFY_AUTH_TEST_BASE:http://127.0.0.1:8797 --var TYPED_NICKNAMES:off --var ADMIN_PROFILES:teacher-1 --var OWN_APPS_END:never
 //   node test/browser/signin.mjs http://127.0.0.1:8798
 // Accounts.spotify.com/authorize is caught in the browser and answered with a redirect back to
 // /host/ (the code names the Spotify user the fake Spotify then reports).

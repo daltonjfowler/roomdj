@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { RENEW_AFTER_MS, handleAuth, teacherSession } from '../src/auth.js';
 import { handleProfiles, requestProfile, signedIn } from '../src/profiles.js';
-import { appOf, cleanClientId, startName } from '../shared/accounts.js';
+import { OWN_APPS_END, appOf, cleanClientId, ownAppsClosed, startName } from '../shared/accounts.js';
 import { OWN_PROFILE_PREFIX, SESSION_PATTERN, SESSION_TTL_S } from '../shared/protocol.js';
 
 const SHARED = 'cb5810b6e2e64ca38407949a4615f160';
@@ -44,7 +44,8 @@ globalThis.fetch = async (url, init = {}) => {
   throw new Error(`unexpected fetch ${u}`);
 };
 
-const env = () => ({ CLASS_KV: fakeKv(), SPOTIFY_CLIENT_ID: SHARED });
+// OWN_APPS_END 'never': these tests are about own apps working (they would fail after 2026-12-18).
+const env = () => ({ CLASS_KV: fakeKv(), SPOTIFY_CLIENT_ID: SHARED, OWN_APPS_END: 'never' });
 const verifier = 'v'.repeat(64);
 
 async function call(e, path, { body, session, method = 'POST' } = {}) {
@@ -295,4 +296,47 @@ test('a sign-in in use stays: renewed once a day with a fresh 30 days, `at` kept
   e.CLASS_KV.put = async () => { throw new Error('KV PUT failed: 429'); };
   assert.ok((await ask()).profile, 'a failed renewal never signs a teacher out');
   e.CLASS_KV.put = put;
+});
+
+test('own apps end: 2026-12-18 00:00 Eastern by default; OWN_APPS_END moves it or says never', () => {
+  const end = Date.parse('2026-12-18T05:00:00Z');
+  assert.equal(Date.parse(OWN_APPS_END), end);
+  assert.equal(ownAppsClosed({}, end - 1), false, 'Thursday night still works');
+  assert.equal(ownAppsClosed({}, end), true, 'Friday 00:00 Eastern: off');
+  assert.equal(ownAppsClosed({ OWN_APPS_END: 'never' }, end + 1e12), false);
+  assert.equal(ownAppsClosed({ OWN_APPS_END: '2027-01-01T00:00:00-05:00' }, end), false, 'moved later');
+  assert.equal(ownAppsClosed({ OWN_APPS_END: '2020-01-01' }, end - 1e10), true, 'moved earlier');
+  assert.equal(ownAppsClosed({ OWN_APPS_END: 'garbage' }, end), true, 'a bad value keeps the default');
+});
+
+test('own apps end: no own-app sign-in or sign-up, own sessions stop, nothing deleted; the shared app still works', async () => {
+  const e = env();
+  who = { id: 'stranger', display_name: 'Ms Rivera' };
+  const own = await signIn(e, OWN);
+  assert.equal(own.status, 200);
+  who = { id: 'invited', display_name: 'Mr Shared', email: 'shared@example.com' };
+  const shared = await signIn(e, SHARED);
+  assert.equal(shared.status, 200);
+  const before = new Map(e.CLASS_KV.map);
+
+  e.OWN_APPS_END = '2020-01-01T00:00:00Z';
+  who = { id: 'stranger', display_name: 'Ms Rivera' };
+  const again = await signIn(e, OWN);
+  assert.equal(again.status, 403, 'a known own-app teacher cannot sign in');
+  assert.equal(again.data.error, 'own_closed');
+  assert.match(again.data.message, /December 18/);
+  who = { id: 'brand-new', display_name: 'Ms New' };
+  const fresh = await signIn(e, OWN);
+  assert.equal(fresh.status, 403, 'no new own-app sign-ups');
+  assert.equal(fresh.data.error, 'own_closed');
+  const me = await call(e, '/api/auth/me', { method: 'GET', session: own.data.session });
+  assert.equal(me.status, 401, 'an own-app session already signed in stops');
+  assert.equal(me.data.error, 'own_closed');
+  for (const [k, v] of before) assert.equal(e.CLASS_KV.map.get(k), v, `kept: ${k}`);
+  assert.equal(e.CLASS_KV.map.size, before.size, 'nothing new written either');
+
+  const meShared = await call(e, '/api/auth/me', { method: 'GET', session: shared.data.session });
+  assert.equal(meShared.status, 200, 'the shared app session still works');
+  who = { id: 'invited', display_name: 'Mr Shared', email: 'shared@example.com' };
+  assert.equal((await signIn(e, SHARED)).status, 200, 'the shared app still signs in');
 });

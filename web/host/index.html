@@ -93,6 +93,12 @@
             <h2>Welcome back</h2>
             <p class="note">Sign in with the same Spotify account as last time.</p>
           </div>
+          <!-- Own Spotify apps turned off (shared/accounts.js OWN_APPS_END; GET /api/config ownAppsClosed): only the shared app -->
+          <div id="ownClosed" hidden>
+            <h2>Own Spotify apps are paused</h2>
+            <p class="note">Since December 18, RoomDJ no longer works with your own Spotify developer app: Spotify's developer terms do not allow it. Dalton is applying to Spotify for an approved way to keep RoomDJ free for teachers, and will let you know.</p>
+            <p id="ownClosedShared" class="note">Invited to RoomDJ's shared app (Dalton, Evan, John, Matt or Peter)? Sign in below as usual.</p>
+          </div>
           <!-- First time: most teachers make their own free Spotify app; invited teachers skip it (#sharedRow) -->
           <div id="signinSetup">
             <h2>First time here?</h2>
@@ -701,10 +707,10 @@
   <!-- Service notice (Dalton, 2026-12-10): shown on the first visit of each day (host.js NOTICE_KEY) -->
   <dialog id="noticeDlg" class="dialog disclaimer-dialog" aria-labelledby="noticeTitle" aria-describedby="noticeText">
     <div class="disclaimer-body">
-      <h2 id="noticeTitle">📣 roomDJ service notice</h2>
+      <h2 id="noticeTitle">📣 RoomDJ service notice</h2>
       <div id="noticeText">
-        <p><b>Heads up:</b> starting Friday, December 18, roomDJ will no longer work with your own Spotify developer app. Spotify has updated its developer terms, and connecting through personal developer apps isn't allowed under them.</p>
-        <p>I'm applying to Spotify for an approved way to keep roomDJ running FREE for more teachers, and I'll let you know as soon as I hear back. Thanks for using roomDJ and for all the great feedback and support this year.</p>
+        <p><b>Heads up:</b> starting Friday, December 18, RoomDJ will no longer work with your own Spotify developer app. Spotify has updated its developer terms, and connecting through personal developer apps isn't allowed under them.</p>
+        <p>I'm applying to Spotify for an approved way to keep RoomDJ running FREE for more teachers, and I'll let you know as soon as I hear back. Thanks for using RoomDJ and for all the great feedback and support this year.</p>
         <p class="note">Dalton</p>
       </div>
       <div class="dialog-actions">

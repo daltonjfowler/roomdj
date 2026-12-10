@@ -53,7 +53,8 @@
     "test:signin": "node test/browser/signin.mjs",
     "icons": "node scripts/make-icons.mjs web/public",
     "stats": "node scripts/stats.mjs",
-    "test:notice": "node test/browser/notice.mjs"
+    "test:notice": "node test/browser/notice.mjs",
+    "test:ownclosed": "node test/browser/ownclosed.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.11.0",
