@@ -3,8 +3,8 @@
 //   npm run dev
 //   node test/browser/notice.mjs        (or: node test/browser/notice.mjs http://127.0.0.1:8792/)
 // Covers: the notice opens when the page loads (navigator.webdriver hidden, as for a real teacher), says
-// December 18, "Got it" closes it and it stays closed after a reload; Esc closes it without remembering;
-// the student page never shows it; automated browsers (the other browser tests) never see it.
+// December 18; once per day: closing it (Got it or Esc) keeps it shut for the rest of the day, and it comes
+// back the next day; the student page never shows it; automated browsers (the other tests) never see it.
 
 import { chromium } from 'playwright-core';
 
@@ -43,18 +43,25 @@ try {
   const text = await page.textContent('#noticeText');
   check('it names Friday, December 18 and is signed Dalton', /Friday, December 18/.test(text) && /Dalton/.test(text), text);
 
-  await page.keyboard.press('Escape');
-  check('Esc closes it', !(await open(page)));
-  await page.reload();
-  await page.locator('#noticeDlg[open]').waitFor({ timeout: 8000 }).catch(() => {});
-  check('after Esc it shows again next time', await open(page));
-
+  const day = () => page.evaluate(() => localStorage.getItem('cq.notice.2026-12-18'));
+  const localToday = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
   await page.click('#noticeOk');
   check('Got it closes it', !(await open(page)));
-  check('Got it is remembered on this computer', (await page.evaluate(() => localStorage.getItem('cq.notice.2026-12-18'))) === 'seen');
+  check('today is remembered on this computer', (await day()) === localToday, await day());
   await page.reload();
   await settle(page);
-  check('after Got it it stays closed on reload', !(await open(page)));
+  check('not again later the same day', !(await open(page)));
+
+  await page.evaluate(() => localStorage.setItem('cq.notice.2026-12-18', '2026-12-09'));
+  await page.reload();
+  await page.locator('#noticeDlg[open]').waitFor({ timeout: 8000 }).catch(() => {});
+  check('the next day it shows again', await open(page));
+  await page.keyboard.press('Escape');
+  check('Esc closes it too', !(await open(page)));
+  check('Esc also counts as seen today', (await day()) === localToday, await day());
+  await page.reload();
+  await settle(page);
+  check('after Esc not again the same day', !(await open(page)));
 
   const student = await ctx.newPage();
   await student.goto(BASE);
